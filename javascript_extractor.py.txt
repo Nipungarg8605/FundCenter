@@ -1,52 +1,69 @@
 () => {
-    function getVisibleText(el) {
+    function isVisible(el) {
         const style = window.getComputedStyle(el);
-        return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+        const rect = el.getBoundingClientRect();
+        return style.display !== 'none' &&
+               style.visibility !== 'hidden' &&
+               rect.width > 0 &&
+               rect.height > 0;
     }
 
-    function extractElements() {
-        const data = {
-            title: document.title,
-            headings: [],
-            buttons: [],
-            links: [],
-            tables: [],
-            all_text: document.body.innerText.trim()
+    function getElementInfo(el) {
+        let text = el.innerText?.trim() || el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('title') || '';
+        let attrs = {};
+        for (let attr of el.attributes) {
+            attrs[attr.name] = attr.value;
+        }
+        return {
+            tag: el.tagName.toLowerCase(),
+            text: text,
+            attributes: attrs
         };
-
-        document.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h => {
-            if (h.innerText.trim() && getVisibleText(h)) {
-                h.style.border = "3px solid red";
-                h.style.backgroundColor = "yellow";
-                data.headings.push(h.innerText.trim());
-            }
-        });
-
-        document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]').forEach(btn => {
-            if (btn.innerText.trim() && getVisibleText(btn)) {
-                btn.style.border = "3px solid red";
-                btn.style.backgroundColor = "yellow";
-                data.buttons.push(btn.innerText.trim());
-            }
-        });
-
-        document.querySelectorAll('a[href]').forEach(link => {
-            if (link.innerText.trim() && getVisibleText(link)) {
-                link.style.border = "3px solid red";
-                link.style.backgroundColor = "yellow";
-                data.links.push(link.innerText.trim());
-            }
-        });
-
-        document.querySelectorAll('table').forEach(tbl => {
-            if (getVisibleText(tbl)) {
-                tbl.style.border = "3px solid red";
-                data.tables.push(tbl.innerText.trim());
-            }
-        });
-
-        return data;
     }
 
-    return extractElements();
+    function highlight(el) {
+        el.style.setProperty('outline', '3px solid red', 'important');
+        el.style.setProperty('background-color', 'yellow', 'important');
+    }
+
+    function extractFromDocument(doc) {
+        const elements = [];
+        const selector = [
+            'h1','h2','h3','h4','h5','h6',
+            'button','[role=button]',
+            'a[href]',
+            'input[type=button]','input[type=submit]',
+            'img','select','textarea','label',
+            // NEW: clickable non-semantic elements
+            'span[onclick]','div[onclick]','p[onclick]',
+            'span[data-href],div[data-href],p[data-href]',
+            'span[role=link],div[role=link],p[role=link]'
+        ].join(',');
+
+        doc.querySelectorAll(selector).forEach(el => {
+            if (isVisible(el)) {
+                highlight(el);
+                elements.push(getElementInfo(el));
+            }
+        });
+
+        return {
+            title: doc.title,
+            all_text: doc.body?.innerText?.trim() || '',
+            elements: elements
+        };
+    }
+
+    // Extract from main document
+    let result = { main: extractFromDocument(document) };
+
+    // Extract from iframes (1 level deep)
+    document.querySelectorAll('iframe').forEach((frame, idx) => {
+        try {
+            const fDoc = frame.contentDocument || frame.contentWindow.document;
+            result[`iframe_${idx}`] = extractFromDocument(fDoc);
+        } catch (e) {}
+    });
+
+    return result;
 }
