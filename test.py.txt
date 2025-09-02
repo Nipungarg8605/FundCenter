@@ -1,0 +1,60 @@
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.common.by import By
+from deepdiff import DeepDiff
+import json
+import time
+
+LEGACY_URL = "https://sd02.fundcenter.tsudev.seic.com/SEIDesktop/fundCenterHome.do"
+MODERN_URL = "https://dev.fundcenter.tsudev.seic.com/fundcenter/dashboard"
+
+def extract_page(driver):
+    """Injects JavaScript to collect page elements and highlights them"""
+    script = open("extractor.js").read()  # save the JS snippet above as extractor.js
+    return driver.execute_script(script)
+
+def extract_with_iframes(driver):
+    data = {"main_page": extract_page(driver)}
+    iframes = driver.find_elements(By.TAG_NAME, "iframe")
+    for idx, iframe in enumerate(iframes):
+        try:
+            driver.switch_to.frame(iframe)
+            data[f"iframe_{idx}"] = extract_page(driver)
+            driver.switch_to.default_content()
+        except:
+            driver.switch_to.default_content()
+            continue
+    return data
+
+def save_json(data, filename):
+    with open(filename, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+# ---- MAIN ----
+service = Service("chromedriver")
+options = webdriver.ChromeOptions()
+options.add_argument("--start-maximized")
+driver = webdriver.Chrome(service=service, options=options)
+
+try:
+    # Legacy
+    driver.get(LEGACY_URL)
+    time.sleep(3)
+    legacy_data = extract_with_iframes(driver)
+    save_json(legacy_data, "legacy_full.json")
+    driver.save_screenshot("legacy_highlighted.png")
+
+    # Modern
+    driver.get(MODERN_URL)
+    time.sleep(3)
+    modern_data = extract_with_iframes(driver)
+    save_json(modern_data, "modern_full.json")
+    driver.save_screenshot("modern_highlighted.png")
+
+    # Compare
+    diff = DeepDiff(legacy_data, modern_data, ignore_order=True)
+    with open("ui_diff_report.txt", "w", encoding="utf-8") as f:
+        f.write(str(diff))
+
+finally:
+    driver.quit()

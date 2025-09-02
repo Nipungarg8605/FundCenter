@@ -1,0 +1,52 @@
+() => {
+    function getVisibleText(el) {
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+    }
+
+    function extractElements() {
+        const data = {
+            title: document.title,
+            headings: [],
+            buttons: [],
+            links: [],
+            tables: [],
+            all_text: document.body.innerText.trim()
+        };
+
+        document.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h => {
+            if (h.innerText.trim() && getVisibleText(h)) {
+                h.style.border = "3px solid red";
+                h.style.backgroundColor = "yellow";
+                data.headings.push(h.innerText.trim());
+            }
+        });
+
+        document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]').forEach(btn => {
+            if (btn.innerText.trim() && getVisibleText(btn)) {
+                btn.style.border = "3px solid red";
+                btn.style.backgroundColor = "yellow";
+                data.buttons.push(btn.innerText.trim());
+            }
+        });
+
+        document.querySelectorAll('a[href]').forEach(link => {
+            if (link.innerText.trim() && getVisibleText(link)) {
+                link.style.border = "3px solid red";
+                link.style.backgroundColor = "yellow";
+                data.links.push(link.innerText.trim());
+            }
+        });
+
+        document.querySelectorAll('table').forEach(tbl => {
+            if (getVisibleText(tbl)) {
+                tbl.style.border = "3px solid red";
+                data.tables.push(tbl.innerText.trim());
+            }
+        });
+
+        return data;
+    }
+
+    return extractElements();
+}
